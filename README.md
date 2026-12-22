@@ -50,8 +50,9 @@ external_components:
       url: https://github.com/GrKoR/esphome_aux_ac_component
     components: [aux_ac]
   - source:
-      type: local
-      path: antifreeze-wrapper/components   # or a git source for this repository
+      type: git
+      url: https://github.com/charlesrivermaker/antifreeze-wrapper
+      ref: v1.0.0
     components: [antifreeze_wrapper]
 
 esp8266:
