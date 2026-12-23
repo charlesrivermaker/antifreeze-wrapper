@@ -85,6 +85,7 @@ class AntifreezeWrapper : public climate::Climate, public Component {
   void set_heat_floor(float c) { this->heat_floor_ = c; }
   void set_antifreeze_deadband(float c) { this->af_deadband_ = c; }
   void set_antifreeze_overrun(float c) { this->af_overrun_ = c; }
+  void set_heating_reading_offset(float c) { this->heating_offset_ = c; }
   void set_antifreeze_min_run_time(uint32_t ms) { this->af_min_run_ms_ = ms; }
   void set_antifreeze_min_off_time(uint32_t ms) { this->af_min_off_ms_ = ms; }
   void set_antifreeze_setpoint(WrapperNumber *n) {
@@ -161,11 +162,20 @@ class AntifreezeWrapper : public climate::Climate, public Component {
   float heat_floor_{16.0f};
   float af_deadband_{1.0f};
   float af_overrun_{2.0f};
+  float heating_offset_{0.0f};  // how much lower the unit reads the room in heat mode
   uint32_t af_min_run_ms_{300000};
   uint32_t af_min_off_ms_{300000};
 
   Control control_{Control::NORMAL};
   bool booted_{false};  // the unit has reported and the state after a reboot is worked out
+
+  bool reported_{false};
+  uint32_t first_report_ms_{0};
+
+  // heat mode shifts the room reading; see update_antifreeze_demand_()
+  bool was_heating_{false};
+  bool settling_{false};
+  uint32_t heating_changed_ms_{0};
 
   // anti-freeze thermostat: whether the room needs heat
   bool af_demand_{false};

@@ -24,6 +24,7 @@ CONF_INVERTER_POWER = "inverter_power"
 CONF_HEAT_FLOOR = "heat_floor"
 CONF_ANTIFREEZE_DEADBAND = "antifreeze_deadband"
 CONF_ANTIFREEZE_OVERRUN = "antifreeze_overrun"
+CONF_HEATING_READING_OFFSET = "heating_reading_offset"
 CONF_ANTIFREEZE_MIN_RUN_TIME = "antifreeze_min_run_time"
 CONF_ANTIFREEZE_MIN_OFF_TIME = "antifreeze_min_off_time"
 CONF_ANTIFREEZE_SETPOINT = "antifreeze_setpoint"
@@ -60,6 +61,8 @@ CONFIG_SCHEMA = cv.All(
             # start heating below setpoint - deadband, stop above setpoint + overrun
             cv.Optional(CONF_ANTIFREEZE_DEADBAND, default="1 °C"): cv.temperature_delta,
             cv.Optional(CONF_ANTIFREEZE_OVERRUN, default="2 °C"): cv.temperature_delta,
+            # how much lower the unit reads the room while in heat mode
+            cv.Optional(CONF_HEATING_READING_OFFSET, default="0 °C"): cv.temperature_delta,
             cv.Optional(
                 CONF_ANTIFREEZE_MIN_RUN_TIME, default="5min"
             ): cv.positive_time_period_milliseconds,
@@ -120,6 +123,7 @@ async def to_code(config):
     cg.add(var.set_heat_floor(config[CONF_HEAT_FLOOR]))
     cg.add(var.set_antifreeze_deadband(config[CONF_ANTIFREEZE_DEADBAND]))
     cg.add(var.set_antifreeze_overrun(config[CONF_ANTIFREEZE_OVERRUN]))
+    cg.add(var.set_heating_reading_offset(config[CONF_HEATING_READING_OFFSET]))
     cg.add(var.set_antifreeze_min_run_time(config[CONF_ANTIFREEZE_MIN_RUN_TIME]))
     cg.add(var.set_antifreeze_min_off_time(config[CONF_ANTIFREEZE_MIN_OFF_TIME]))
 

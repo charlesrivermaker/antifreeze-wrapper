@@ -16,6 +16,8 @@ static constexpr uint32_t VERIFY_DELAY_MS = 15000;   // the unit reports every 7
 static constexpr uint8_t MAX_RESENDS = 4;
 static constexpr uint32_t RETRY_MS = 60000;          // turning the unit off (or the fan on) again
 static constexpr uint32_t TAKEOVER_HOLD_MS = 300000; // after a takeover, before taking the unit back
+static constexpr uint32_t BOOT_TEMP_WAIT_MS = 60000; // for a real room temperature after a reboot
+static constexpr uint32_t HEAT_SETTLE_MS = 120000;   // for the room reading to shift after heat goes on or off
 static constexpr uint32_t HOUR_MS = 3600000;
 static constexpr float SETPOINT_TOLERANCE = 0.25f;
 
@@ -133,6 +135,7 @@ void AntifreezeWrapper::dump_config() {
                 this->af_deadband_, this->af_overrun_);
   ESP_LOGCONFIG(TAG, "  Anti-freeze min run / off: %u / %u s", (unsigned) (this->af_min_run_ms_ / 1000),
                 (unsigned) (this->af_min_off_ms_ / 1000));
+  ESP_LOGCONFIG(TAG, "  Heating reading offset: %.1f °C", this->heating_offset_);
   ESP_LOGCONFIG(TAG, "  Destratify: %s, %.0f min per hour", ONOFF(this->destrat_->state),
                 this->destrat_minutes_->state);
 }
@@ -234,9 +237,20 @@ void AntifreezeWrapper::tick_() {
 // The state isn't saved (that would wear the flash), so after a reboot work out from the unit
 // whether anti-freeze or destratify was running it. Waits for the unit's first report.
 void AntifreezeWrapper::check_after_boot_() {
-  if (this->booted_ || std::isnan(this->ac_->current_temperature))
+  float temp = this->ac_->current_temperature;
+  if (this->booted_ || std::isnan(temp))
+    return;
+  // aux_ac says 0 °C until the unit's temperature report arrives, a moment after its first (mode)
+  // report. Believing it would start anti-freeze in a warm room. A room that really is at 0 °C
+  // still gets heat, once the wait is over.
+  if (!this->reported_) {
+    this->reported_ = true;
+    this->first_report_ms_ = millis();
+  }
+  if (temp == 0.0f && millis() - this->first_report_ms_ < BOOT_TEMP_WAIT_MS)
     return;
   this->booted_ = true;
+  this->was_heating_ = this->ac_->mode == climate::CLIMATE_MODE_HEAT;
   if (this->ac_->mode == climate::CLIMATE_MODE_HEAT && this->at_heat_floor_()) {
     // carry on heating until the room is warm, without waiting for a minimum run time
     this->af_demand_ = true;
@@ -259,6 +273,19 @@ void AntifreezeWrapper::update_antifreeze_demand_() {
   if (std::isnan(temp) || std::isnan(setpoint))
     return;
   uint32_t now = millis();
+  // The unit reads the room lower while in heat mode. The reading shifts some seconds after the
+  // mode does, so ignore it until it has settled.
+  bool heating = this->ac_->mode == climate::CLIMATE_MODE_HEAT;
+  if (heating != this->was_heating_) {
+    this->was_heating_ = heating;
+    this->heating_changed_ms_ = now;
+    this->settling_ = true;
+  }
+  if (this->settling_ && now - this->heating_changed_ms_ < HEAT_SETTLE_MS)
+    return;
+  this->settling_ = false;
+  if (heating)
+    temp += this->heating_offset_;
   uint32_t min_time = this->af_demand_ ? this->af_min_run_ms_ : this->af_min_off_ms_;
   if (this->af_demand_ever_changed_ && now - this->af_demand_changed_ms_ < min_time)
     return;

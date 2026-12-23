@@ -22,6 +22,12 @@ unit heats at its lowest setpoint (`heat_floor`, default 16 °C); above *setpoin
 the unit off until the fan and compressor have stopped. If the unit is already heating to your
 own setpoint, it's left alone.
 
+Some units read the room lower while in heat mode (an 18k and a 12k AUX unit both read exactly
+3 °C lower), which would make anti-freeze overheat the room by that much. Set
+`heating_reading_offset` to the difference to correct for it. To find yours, watch the indoor
+temperature as you turn heat off: it jumps up within seconds. Only anti-freeze uses the corrected
+reading; the temperature shown in Home Assistant is the unit's own.
+
 ## Destratify
 
 When switched on, runs the indoor fan (fan only, medium) for the first N minutes of each hour,
@@ -33,6 +39,8 @@ but only while the unit is otherwise off and anti-freeze isn't heating.
 - A setpoint sent while the unit is in fan mode (or off after it) is dropped, so 15 s after each
   command (including yours from Home Assistant) the unit is checked and anything it didn't take
   is resent, up to 4 times.
+- After a reboot `aux_ac` says the room is at 0 °C until the unit's temperature report arrives, so
+  that reading is ignored for up to a minute.
 
 ## Remote control and reboots
 
@@ -52,7 +60,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/charlesrivermaker/antifreeze-wrapper
-      ref: v1.0.0
+      ref: v1.0.1
     components: [antifreeze_wrapper]
 
 esp8266:
@@ -80,6 +88,7 @@ climate:
     # heat_floor: 16 °C
     # antifreeze_deadband: 1 °C
     # antifreeze_overrun: 2 °C
+    # heating_reading_offset: 0 °C  # see Anti-freeze above
     # antifreeze_min_run_time: 5min
     # antifreeze_min_off_time: 5min
     antifreeze_setpoint:
@@ -96,4 +105,10 @@ climate:
       name: Destratify State
 ```
 
-Written for ESPHome 2026.11 on an ESP8266 (SLWF-01pro). Not yet tested on a unit.
+Written for ESPHome 2026.11 and later on an ESP8266 (SLWF-01pro).
+
+## Changes
+
+- **v1.0.1**: don't start anti-freeze from the 0 °C reported just after a reboot; add
+  `heating_reading_offset`.
+- **v1.0.0**: first version.
